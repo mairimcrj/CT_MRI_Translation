@@ -1,1 +1,204 @@
-{"nbformat":4,"nbformat\_minor":0,"metadata":{"colab":{"provenance":\[\],"authorship\_tag":"ABX9TyN+3BacfbyouaohjQZ4I3PW"},"kernelspec":{"name":"python3","display\_name":"Python 3"},"language\_info":{"name":"python"}},"cells":\[{"cell\_type":"markdown","metadata":{"id":"9183539a"},"source":\["\# CT-MRI Translation using CycleGAN\\n","\\n","`text\n","Dissertation_CT_MRI_Translation/\n","    │- Code/\n","        |- Notebooks/\n","        |- src/\n","              |- _init_.py\n","              |- dataloader.py\n","              | - datasets.py\n","              |- main.py\n","              |- model.py\n","              |- train.py\n","              |- utils.py\n","              |- (evaluation and test scripts described later)\n","        Dockerfile\n","        Requirements.txt\n","    |- Datasets/\n","        |- Metadata/\n","                    |-CPTAC-PDA-metadata.csv\n","                    |-LIHC_metadata.xls\n","        |- Private_keys/\n","                    private_mapping_key.csv\n","                    private_mapping_key_pancreas.csv       \n","        |- TCGA-LIHC\n","        |- CPTAC-PDA-preprocessed\n","    |- Preprocessed_Data/\n","        |-TCGA-LIHC-preprocessed-1\n","        |-CPTAC-PDA-preprocessed-1\n","    |- Results\n","        |- Experiment_1/\n","               checkpoint_metrics.csv\n","              test_metrics.csv\n","              checkpoint.pt\n","              images.png\n","        |- Experiment_2\n","         ...\n","        |- Experiment_3\n","        ...\n","    |-Video\n","        video\n","    |- UoB-Data-Management-Plan-MMcRobbieJimenez\n","    |- Dissertation_Report.pdf\n","    README.md\n","`\\n","\\n","\#\# Datasets\\n","The 3D DICOMs once downloaded are sorted into train, val and test but these could be downloaded directly from The Cancer Imaging Archive\\n","\\n","TCGA-LIHC https\://www\.cancerimagingarchive.net/collection/tcga-lihc/\\n","\\n","CPTAC-PDA https\://www\.cancerimagingarchive.net/collection/cptac-pda/\\n","\\n","For the liver dataset\\n","`text\n","|- TCGA-LIHC/\n","        |-train/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","\n","         |- val/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","\n","\n","          |- test/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","\n","`\\n","The same structure is used for the pancreas dataset\\n","\\n","\\n","`text\n","|- CPTAC-PDA-preprocessed/\n","        |-train/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","\n","         |- val/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","\n","\n","          |- test/\n","                |-CT/\n","                    |- patient folders with DICOMs\n","                |- MRI/\n","                    |- patient folders with DICOMs\n","`\\n","\\n","Patient meta from The Cancer Imaging Archive is included along with private mapping keys that further anonymised patient IDs to patient\_001, patient\_002 etc.\\n","\\n","\#\# Data Ingestion and Curation\\n","\\n","`text\n","|- notebooks/\n","          |- Sort_into_folders_LIHC.ipynb (Liver data)\n","          |- Pancreas_sort_and_download.ipynb (Pancreas data)\n","\n","Open the notebook in Google Colab and run the cells in order.\n","\n","## Data Preprocessing\n","\n","`text\\n","\|- notebooks/\\n","          \|- Preprocess\_LIHC\_resample\_first.ipynb\\n","          \|- Preprocess\_Pancreas\_resample\_first.ipynb\\n","`\n","Open the notebook in Google Colab and run the cells in order.\n","\n","## Hyperparameter Tuning\n","`text\\n","\|- notebooks/\\n","          Liver\_Hyperparameter\_Tuning.ipynb\\n","`\n","requires imported functions used in Model Training (see below modular code in folder -src/\n","\n","from src.utils import weights_init\n","from src.datasets import UnpairedDataset\n","from src.model import Generator\n","\n","from src.dataloader import make_loader\n","                    (note that line 4 in src.dataloader needs to have a . in front of datasets\n","                    \"from .datasets import UnpairedDataset\"\n","                    instead of\n","                    \"from datasets import UnpairedDataset\" as used in the main code in the GPU)\n","\n","Open the notebook in Google Colab and run the cells in order (GPU recommended).\n","\n","\n","## Model Training, Validation and Testing (Modular Python training Code)\n","\n","Done using University GPU Hex container running Docker via Hare\n","`text\\n","\|- src/\\n","              \|- *init*.py\\n","              \|- dataloader.py\\n","              \| \- datasets.py\\n","              \|- main.py\\n","              \|- model.py\\n","              \|- train.py\\n","              \|- utils.py\\n","              \|- (evaluation and test scripts described later)\\n","        Dockerfile\\n","        Requirements.txt\\n","`\n","Instructions to run:\n","\n","First create the container (Build the Docker Image)\n","\n","hare build -t mmcmj20/myproject . (change for your user name and project name such as hare build -t username/projectname . )\n","\n","Second run the script\n","`text\\n","hare run \--rm \--gpus device=2\\n","              \-v /mnt/fast0/mmcmj20/project/data/:/app/data\\n","              \-v \~project/outputs:/app/outputs\\n","              \-v \~project/src:/app/src\\n","              \-w /app/src/mmcmj20/myproject/python main.py\\n","`\n","my username is mmcmj20\n","\n","select the device number on the GPU you want device=2\n","\n","my datasets were in scratch storage /mnt/fast0/mmcmj20\n","\n","my container was called myproject\n","\n","the script to use is main.py but change this to the script you want to run\n","\n","### Model Training .py files all inside |-src/\n","\n","### Training Liver\n","`text\\n","\|- main.py (set identity\_loss \= False for baseline and identity\_loss \= True for training with identity\_loss)\\n","\|- main\_optimise\_1.py\\n","`\n","### Validation Liver\n","`text\\n","\|- evaluation.py\\n","\|- evaluation\_optimise\_1.py\\n","\|- evaluation\_identity\_loss.py\\n","`\n","### Test Liver\n","`text\\n","\|- test\_evaluation.py\\n","\|- test\_evaluation\_optimise\_1.py\\n","\|- test\_evaluation\_identity\_loss.py\\n","`\n","### Training Pancreas\n","`text\\n","\|- pancreas\_main.py\\n","\|- pancreas\_identity\_loss.py\\n","`\n","### Validation Pancreas\n","`text\\n","\|- pancreas\_evaluation.py\\n","\|- pancreas\_evaluation\_identity\_loss.py\\n","`\n","### Test Pancreas\n","`text\\n","\|- pancreas\_test\_evaluation.py\\n","\|- pancreas\_test\_evaluation\_identity\_loss.py\\n","`\n","### Cross-organ\n","`text\\n","\|- test\_evaluation\_identity\_loss\_on\_pancreas.py\\n","\|- pancreas\_test\_evaluation\_identity\_loss\_on\_liver.py\\n","`\n","\n","When training the checkpoints and image at each epoch are stored in a datastamped checkpoint folder inside \"training_runs\" but these paths can be changed as required.\n","\n","## Results\n","The best model checkpoint, images and .csv metric files were retrieved from scratch storage and stored for each experiment as follows:\n","\n","`text\\n","\|- Results\\n","        \|- Experiment\_1/\\n","               checkpoint\_metrics.csv\\n","              test\_metrics.csv\\n","              checkpoint.pt\\n","              images.png\\n","        \|- Experiment\_2\\n","         ...\\n","        \|- Experiment\_3\\n","\`\`\`\\n","\\n","\#\# Video\\n","A 5 minute video giving a project overview is included.\\n","\\n"\]}\]}
+
+CT-MRI Translation using CycleGAN
+
+Dissertation_CT_MRI_Translation/
+    │- Code/
+        |- Notebooks/
+        |- src/
+              |- _init_.py
+              |- dataloader.py
+              | - datasets.py
+              |- main.py
+              |- model.py
+              |- train.py
+              |- utils.py
+              |- (evaluation and test scripts described later)
+        Dockerfile
+        Requirements.txt
+    |- Datasets/
+        |- Metadata/
+                    |-CPTAC-PDA-metadata.csv
+                    |-LIHC_metadata.xls
+        |- Private_keys/
+                    private_mapping_key.csv
+                    private_mapping_key_pancreas.csv       
+        |- TCGA-LIHC
+        |- CPTAC-PDA-preprocessed
+    |- Preprocessed_Data/
+        |-TCGA-LIHC-preprocessed-1
+        |-CPTAC-PDA-preprocessed-1
+    |- Results
+        |- Experiment_1/
+               checkpoint_metrics.csv
+              test_metrics.csv
+              checkpoint.pt
+              images.png
+        |- Experiment_2
+         ...
+        |- Experiment_3
+        ...
+    |-Video
+        video
+    |- UoB-Data-Management-Plan-MMcRobbieJimenez
+    |- Dissertation_Report.pdf
+    README.md
+
+Datasets
+The 3D DICOMs once downloaded are sorted into train, val and test but these could be downloaded directly from The Cancer Imaging Archive
+
+TCGA-LIHC https://www.cancerimagingarchive.net/collection/tcga-lihc/
+
+CPTAC-PDA https://www.cancerimagingarchive.net/collection/cptac-pda/
+
+For the liver dataset
+
+|- TCGA-LIHC/
+        |-train/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+
+         |- val/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+
+
+          |- test/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+
+The same structure is used for the pancreas dataset
+
+|- CPTAC-PDA-preprocessed/
+        |-train/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+
+         |- val/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+
+
+          |- test/
+                |-CT/
+                    |- patient folders with DICOMs
+                |- MRI/
+                    |- patient folders with DICOMs
+Patient meta from The Cancer Imaging Archive is included along with private mapping keys that further anonymised patient IDs to patient_001, patient_002 etc.
+
+Data Ingestion and Curation
+|- notebooks/
+          |- Sort_into_folders_LIHC.ipynb (Liver data)
+          |- Pancreas_sort_and_download.ipynb (Pancreas data)
+
+Open the notebook in Google Colab and run the cells in order.
+
+## Data Preprocessing
+
+```text
+|- notebooks/
+          |- Preprocess_LIHC_resample_first.ipynb
+          |- Preprocess_Pancreas_resample_first.ipynb
+Open the notebook in Google Colab and run the cells in order.
+
+Hyperparameter Tuning
+|- notebooks/
+          Liver_Hyperparameter_Tuning.ipynb
+requires imported functions used in Model Training (see below modular code in folder -src/
+
+from src.utils import weights_init from src.datasets import UnpairedDataset from src.model import Generator
+
+from src.dataloader import make_loader (note that line 4 in src.dataloader needs to have a . in front of datasets "from .datasets import UnpairedDataset" instead of "from datasets import UnpairedDataset" as used in the main code in the GPU)
+
+Open the notebook in Google Colab and run the cells in order (GPU recommended).
+
+Model Training, Validation and Testing (Modular Python training Code)
+Done using University GPU Hex container running Docker via Hare
+
+|- src/
+              |- _init_.py
+              |- dataloader.py
+              | - datasets.py
+              |- main.py
+              |- model.py
+              |- train.py
+              |- utils.py
+              |- (evaluation and test scripts described later)
+        Dockerfile
+        Requirements.txt
+Instructions to run:
+
+First create the container (Build the Docker Image)
+
+hare build -t mmcmj20/myproject . (change for your user name and project name such as hare build -t username/projectname . )
+
+Second run the script
+
+hare run --rm --gpus device=2
+              -v /mnt/fast0/mmcmj20/project/data/:/app/data
+              -v ~project/outputs:/app/outputs
+              -v ~project/src:/app/src
+              -w /app/src/mmcmj20/myproject/python main.py
+my username is mmcmj20
+
+select the device number on the GPU you want device=2
+
+my datasets were in scratch storage /mnt/fast0/mmcmj20
+
+my container was called myproject
+
+the script to use is main.py but change this to the script you want to run
+
+Model Training .py files all inside |-src/
+Training Liver
+|- main.py (set identity_loss = False for baseline and identity_loss = True for training with identity_loss)
+|- main_optimise_1.py
+Validation Liver
+|- evaluation.py
+|- evaluation_optimise_1.py
+|- evaluation_identity_loss.py
+Test Liver
+|- test_evaluation.py
+|- test_evaluation_optimise_1.py
+|- test_evaluation_identity_loss.py
+Training Pancreas
+|- pancreas_main.py
+|- pancreas_identity_loss.py
+Validation Pancreas
+|- pancreas_evaluation.py
+|- pancreas_evaluation_identity_loss.py
+Test Pancreas
+|- pancreas_test_evaluation.py
+|- pancreas_test_evaluation_identity_loss.py
+Cross-organ
+|- test_evaluation_identity_loss_on_pancreas.py
+|- pancreas_test_evaluation_identity_loss_on_liver.py
+When training the checkpoints and image at each epoch are stored in a datastamped checkpoint folder inside "training_runs" but these paths can be changed as required.
+
+Results
+The best model checkpoint, images and .csv metric files were retrieved from scratch storage and stored for each experiment as follows:
+
+|- Results
+        |- Experiment_1/
+               checkpoint_metrics.csv
+              test_metrics.csv
+              checkpoint.pt
+              images.png
+        |- Experiment_2
+         ...
+        |- Experiment_3
+Video
+A 5 minute video giving a project overview is included.
+
+Colab paid products
+-
+Cancel Google AI contracts here
